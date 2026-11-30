@@ -49,3 +49,8 @@ def test_control_aw_leaves_upstream_rates_unchanged():
         kwargs["cellulose_hydrolysis"]["rate_constant"].lower().replace("d", "e")
     )
     assert hydro_rate == pytest.approx(2.0e-7)
+
+
+def test_upstream_inhibition_requires_fixed_water_activity():
+    with pytest.raises(ValueError, match="requires fixed water activity"):
+        _apply_aw_upstream_inhibition({"fixed_water_activity": None})

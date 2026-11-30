@@ -73,7 +73,7 @@ def _apply_aw_upstream_inhibition(kwargs):
     """
     fixed = kwargs.get("fixed_water_activity")
     if fixed is None:
-        return kwargs
+        raise ValueError("Upstream inhibition requires fixed water activity")
 
     ferment_crit = kwargs.pop("aw_threshold_fermentation", 0.90)
     hydro_crit = kwargs.pop("aw_threshold_hydrolysis", 0.85)
@@ -384,6 +384,8 @@ def main():
         ),
     )
     args = parser.parse_args()
+    if args.no_fixed_aw and args.aw_upstream_inhibition:
+        parser.error("--aw-upstream-inhibition requires fixed water activity")
 
     extra = {}
     if args.cellulose_hydrolysis:
