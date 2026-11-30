@@ -244,9 +244,15 @@ def _first_present_anchor(text: str, anchors: tuple[str, ...]) -> str | None:
     return None
 
 
-def patch_extra_sandbox(pflotran_src: Path, extra_dir: Path) -> list[str]:
-    """Copy and register generated modules from a custom_* directory."""
-    modules = _discover_extra_modules(extra_dir)
+def patch_extra_sandbox(
+    pflotran_src: Path, extra_dir: Path, *other_dirs: Path
+) -> list[str]:
+    """Copy and register generated modules from custom_* directories."""
+    modules = [
+        mod
+        for directory in (extra_dir, *other_dirs)
+        for mod in _discover_extra_modules(directory)
+    ]
     installed: list[str] = []
 
     rs_path = pflotran_src / "reaction_sandbox.F90"
@@ -256,6 +262,33 @@ def patch_extra_sandbox(pflotran_src: Path, extra_dir: Path) -> list[str]:
     rs_text = rs_path.read_text()
     obj_text = obj_path.read_text()
     dep_text = dep_path.read_text()
+
+    seen_keywords = {}
+    registered_keywords = set()
+    for mod in modules:
+        keyword = mod["keyword"]
+        previous = seen_keywords.get(keyword)
+        if previous is not None:
+            raise RuntimeError(
+                f"Duplicate sandbox keyword {keyword}: {previous} and {mod['path']}"
+            )
+        seen_keywords[keyword] = mod["path"]
+
+        existing_case = re.search(
+            rf"""(?im)^ *case *\( *['"]{re.escape(keyword)}['"] *\)""",
+            rs_text,
+        )
+        if existing_case:
+            existing_create = re.match(
+                rf"\s*new_sandbox\s*=>\s*{re.escape(mod['create'])}\s*\(\)",
+                rs_text[existing_case.end() :],
+                re.IGNORECASE,
+            )
+            if not existing_create or not (pflotran_src / mod["file"]).is_file():
+                raise RuntimeError(
+                    f"Sandbox keyword {keyword} is already registered: {mod['path']}"
+                )
+            registered_keywords.add(keyword)
 
     for mod in modules:
         src = Path(mod["path"])
@@ -272,7 +305,7 @@ def patch_extra_sandbox(pflotran_src: Path, extra_dir: Path) -> list[str]:
             f"      case('{mod['keyword']}')\n"
             f"        new_sandbox => {mod['create']}()"
         )
-        if f"case('{mod['keyword']}')" not in rs_text:
+        if mod["keyword"] not in registered_keywords:
             if CASE_DEFAULT_ANCHOR not in rs_text:
                 raise RuntimeError(f"Could not find case-anchor in {rs_path}")
             rs_text = rs_text.replace(
@@ -339,9 +372,11 @@ def main():
     patch_dependencies(pflotran_src / "pflotran_dependencies.txt")
     print(f"Patched PFLOTRAN at {pflotran_src}")
 
-    for extra in args.extra_sandbox_dir:
-        installed = patch_extra_sandbox(pflotran_src, Path(extra))
-        print(f"Installed extra sandbox(es) from {extra}: {', '.join(installed)}")
+    if args.extra_sandbox_dir:
+        installed = patch_extra_sandbox(
+            pflotran_src, *map(Path, args.extra_sandbox_dir)
+        )
+        print(f"Installed extra sandbox(es): {', '.join(installed)}")
 
 
 if __name__ == "__main__":

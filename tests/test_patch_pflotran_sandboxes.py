@@ -107,3 +107,35 @@ def test_build_module_dep_block_adds_biohill_when_needed():
     assert "reaction_sandbox_biohill.o \\" in bio
     assert patch._needs_biohill_dep("use Reaction_Sandbox_BioHill_class")
     assert not patch._needs_biohill_dep("use Reaction_Sandbox_Base_class")
+
+
+def test_patch_rejects_colliding_keywords_before_copying(tmp_path):
+    target = tmp_path / "pflotran"
+    target.mkdir()
+    first = tmp_path / "first"
+    first.mkdir()
+    second = tmp_path / "second"
+    second.mkdir()
+    _write_f90(first, "my_custom")
+    _write_f90(second, "mycustom")
+    registry = {
+        "reaction_sandbox.F90": patch.USE_ANCHORS[0] + "\n      case default\n",
+        "pflotran_object_files.txt": patch.OBJECT_FILE_ANCHORS[0] + "\n",
+        "pflotran_dependencies.txt": patch.REACTION_SANDBOX_DEP_ANCHORS[0] + "\n",
+    }
+    for name, contents in registry.items():
+        (target / name).write_text(contents)
+
+    with pytest.raises(RuntimeError, match="Duplicate sandbox keyword MYCUSTOM"):
+        patch.patch_extra_sandbox(target, first, second)
+    assert {file.name: file.read_text() for file in target.iterdir()} == registry
+
+    assert patch.patch_extra_sandbox(target, first) == [
+        "reaction_sandbox_my_custom.F90"
+    ]
+    assert patch.patch_extra_sandbox(target, first) == [
+        "reaction_sandbox_my_custom.F90"
+    ]
+    with pytest.raises(RuntimeError, match="MYCUSTOM is already registered"):
+        patch.patch_extra_sandbox(target, second)
+    assert not (target / "reaction_sandbox_mycustom.F90").exists()
