@@ -139,3 +139,46 @@ def test_patch_rejects_colliding_keywords_before_copying(tmp_path):
     with pytest.raises(RuntimeError, match="MYCUSTOM is already registered"):
         patch.patch_extra_sandbox(target, second)
     assert not (target / "reaction_sandbox_mycustom.F90").exists()
+
+
+def test_prepare_tempbiohill_for_installer(tmp_path):
+    import subprocess
+    import sys
+
+    upstream = tmp_path / "pflotran"
+    sources = upstream / "src/pflotran"
+    regression = upstream / "regression_tests/default/reaction_sandbox"
+    sources.mkdir(parents=True)
+    regression.mkdir(parents=True)
+    (sources / "reaction_sandbox_flexbiohill.F90").write_text(
+        "module Reaction_Sand_FlexBioHill_class\n"
+        "  use Reaction_Sandbox_BioHill_class\n"
+        "  public :: FlexBioHillCreate\n"
+        "    PetscReal :: k_max\n"
+        "  FlexBioHillCreate%k_max = UNINITIALIZED_DOUBLE\n"
+        "      case('HILL_EXPONENT')\n"
+        "  PetscReal :: dIdx(reaction%ncomp)\n"
+        "  I_r = this%k_max * Xim\n"
+    )
+    deck = "    FLEXIBLE_BIODEGRADATION_HILL\nREFERENCE_LIQUID_DENSITY 1000.d0\n"
+    (regression / "flexible_biodegradation_hill.in").write_text(deck)
+    gold = "flexible_biodegradation_hill.regression.gold"
+    (regression / gold).write_text("gold data\n")
+    script = (
+        _REPO_ROOT
+        / "sandbox/examples/temp_biodegradation_hill/scripts/prepare_example.py"
+    )
+
+    output = tmp_path / "example"
+    subprocess.run([sys.executable, script, upstream, output], check=True)
+
+    (module,) = patch._discover_extra_modules(output)
+    assert module["keyword"] == "TEMPBIOHILL"
+    assert module["module"] == "Reaction_Sandbox_TempBioHill_class"
+    assert patch._needs_biohill_dep(Path(module["path"]).read_text())
+    assert (output / "gold" / gold).read_text() == "gold data\n"
+    decks = output / "decks"
+    assert (decks / "01_batch_flexbiohill_reference.in").read_text() == deck
+    warm = (decks / "03_batch_tempbiohill_warm.in").read_text()
+    assert "TEMPBIOHILL\n      Q10 2.d0" in warm
+    assert "REFERENCE_TEMPERATURE 35.d0" in warm

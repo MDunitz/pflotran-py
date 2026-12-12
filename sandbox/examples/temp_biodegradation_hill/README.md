@@ -1,93 +1,50 @@
-# Temperature-Dependent Biodegradation Hill
+# Temperature-dependent Biodegradation Hill
 
-Literature use case based on **Flexible Biodegradation Hill** from:
+TempBioHill extends the stock PFLOTRAN FlexBioHill reaction described in
+[Hammond (2022), *The PFLOTRAN Reaction Sandbox*](https://doi.org/10.5194/gmd-15-1659-2022).
+It scales the specific utilization rate by
+`Q10 ** ((temperature_C - Q10_REFERENCE_TEMPERATURE_C) / 10)` in each cell.
+The stock biomass decay term is unchanged. `Q10 1.d0` recovers the stock
+utilization rate.
 
-> Hammond, G. E. (2022). The PFLOTRAN Reaction Sandbox. *Geosci. Model Dev.*, 15, 1659–1676. https://doi.org/10.5194/gmd-15-1659-2022
+## Prepare and build
 
-## Conceptual model
+Use a PFLOTRAN v6 source checkout with PETSc configured for its normal build.
+The preparation script derives the Fortran module and three batch input decks
+from that checkout's FlexBioHill source and regression case. It also copies
+the stock regression gold file for the control comparison.
 
-```text
-Aaq + 0.25 Baq  →  0.33 Caq + Daq
-```
+Run these commands from the root of a clean `pflotran-py` checkout. Set
+`PFLOTRAN_ROOT` to the absolute path to your PFLOTRAN source checkout.
 
-mediated by immobile biomass `Xim`, with:
+```sh
+repo_root="$PWD"
+example_dir="$repo_root/sandbox/examples/temp_biodegradation_hill"
+example_run="$(mktemp -d)"
+python3 "$example_dir/scripts/prepare_example.py" "$PFLOTRAN_ROOT" "$example_run"
 
-- Hill kinetics on electron donor `Aaq`
-- Monod on acceptor `Baq`
-- product inhibition by `Caq`
-- biomass growth (yield) and first-order decay
-
-**Custom extension:** temperature-dependent activity via Q₁₀:
-
-```text
-r(T) = r_ref * Q10 ** ((T - T_ref) / 10)
-```
-
-Input keyword: `TEMPBIOHILL`  
-Fortran module: [`reaction_sandbox_tempbiohill.F90`](reaction_sandbox_tempbiohill.F90)
-
-Setting `Q10 1.d0` recovers stock `FLEXIBLE_BIODEGRADATION_HILL` exactly.
-
-## Layout
-
-```text
-temp_biodegradation_hill/
-  reaction_sandbox_tempbiohill.F90   ← custom sandbox (extends BioHill)
-  reaction_sandbox_block.in          ← pasteable REACTION_SANDBOX block
-  reaction_def.json
-  reference_biohill.F90              ← stock PFLOTRAN (for reading)
-  reference_flexbiohill.F90          ← stock PFLOTRAN (for reading)
-  gold/flexible_biodegradation_hill.regression.gold
-  decks/
-    01_batch_flexbiohill_reference.in   ← stock FlexBioHill (paper)
-    02_batch_tempbiohill_Q10_1.in       ← TempBioHill, Q10=1 (match 01)
-    03_batch_tempbiohill_warm.in        ← Q10=2, T=35 C
-    04_column_1d_tempbiohill.in         ← 1D flow column, Q10=2
-    05_column_1d_Q10_1.in               ← 1D flow column, Q10=1
-  scripts/
-    compare_mass_balance.py
-    run_example.sh
-  compare_and_plot.ipynb
-```
-
-## Install into PFLOTRAN
-
-From the repo root (after a normal AWINHIBIT patch):
-
-```bash
 python3 scripts/patch_pflotran_sandboxes.py \
-  --pflotran-src /path/to/pflotran/src/pflotran \
-  --sandbox-dir sandbox/ \
-  --extra-sandbox-dir sandbox/examples/temp_biodegradation_hill
+  --pflotran-src "$PFLOTRAN_ROOT/src/pflotran" \
+  --sandbox-dir "$repo_root/sandbox" \
+  --extra-sandbox-dir "$example_run"
 
-cd /path/to/pflotran/src/pflotran && make clean && make pflotran
+cd "$PFLOTRAN_ROOT/src/pflotran"
+make pflotran
 ```
 
-`TEMPBIOHILL` depends on stock `reaction_sandbox_biohill.F90` (already in PFLOTRAN).
+## Run and verify
 
-## Run
+```sh
+cd "$example_run/decks"
+for deck in ./*.in; do
+  "$PFLOTRAN_ROOT/src/pflotran/pflotran" -input_prefix "${deck%.in}"
+done
 
-```bash
-# Stock paper reproduction (any PFLOTRAN with FlexBioHill — including this repo's Docker image)
-pflotran -input_prefix decks/01_batch_flexbiohill_reference
-
-# After patching TEMPBIOHILL:
-pflotran -input_prefix decks/02_batch_tempbiohill_Q10_1
-pflotran -input_prefix decks/03_batch_tempbiohill_warm
-pflotran -input_prefix decks/04_column_1d_tempbiohill
-pflotran -input_prefix decks/05_column_1d_Q10_1
+python3 "$example_dir/scripts/compare_mass_balance.py" . \
+  --gold ../gold/flexible_biodegradation_hill.regression.gold
 ```
 
-Or use `scripts/run_example.sh` (sets `PFLOTRAN` / Docker).
-
-## Checks
-
-1. **Gold regression (batch):** final free ions from `01` (and `02` with Q10=1) should match [`gold/flexible_biodegradation_hill.regression.gold`](gold/flexible_biodegradation_hill.regression.gold).
-2. **Stoichiometric mass balance (batch):**  
-   `python scripts/compare_mass_balance.py runs/01_batch_flexbiohill_reference`
-3. **Q10 effect:** warm batch (`03`) should deplete `Aaq` faster than `01`/`02`.
-4. **1D column:** use [`compare_and_plot.ipynb`](compare_and_plot.ipynb) for profiles vs distance and mid-column time series; overlay `04` vs `05`.
-
-## Note on the notebook generator
-
-[`sandbox/create_custom_sandbox.ipynb`](../../create_custom_sandbox.ipynb) targets AWINHIBIT-style power-law sandboxes. FlexBioHill / TempBioHill need Hill + biomass + analytical Jacobian, so this example is hand-authored in the same `custom_*`-style layout rather than emitted by the v1 generator.
+The stoichiometric checks should pass for all three batches. The stock
+control and the `Q10=1` batch should also match the stock regression gold.
+The warm batch uses `Q10=2` at 35 °C with a 25 °C reference temperature,
+so it should deplete `Aaq` faster. A gold mismatch for the warm batch is expected.
