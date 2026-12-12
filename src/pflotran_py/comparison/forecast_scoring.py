@@ -39,9 +39,7 @@ def _score_observations(predictions, measurements):
     log_floor = log_observed.min() - 1
     log_predictions = np.full(count, log_floor)
     positive = predictions > 0
-    log_predictions[positive] = np.maximum(
-        np.log10(predictions[positive]), log_floor
-    )
+    log_predictions[positive] = np.maximum(np.log10(predictions[positive]), log_floor)
     return float(np.sqrt(np.mean((log_predictions - log_observed) ** 2))), count
 
 
