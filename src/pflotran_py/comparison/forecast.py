@@ -333,6 +333,14 @@ def forecast_experiment(
         run_stamp = forecast_run_stamp()
     batches = table[table["Experiment"] == experiment]
     observed = measured_by_batch_and_day(measured, experiment)
+    eligible_batches = batches["Batch ID"]
+    if anchor_day > 0:
+        if measured_co2 is None:
+            raise ValueError("measured_co2 is required when anchor_day > 0")
+        eligible_batches = anchor_table(measured, measured_co2, batches, anchor_day)[
+            "Batch ID"
+        ]
+    observed = observed[observed["Batch ID"].isin(eligible_batches)]
 
     fit_days, predict_days, early_holdout_days, production_days = split_forecast_days(
         observed["day"].unique(),
@@ -429,6 +437,10 @@ def forecast_experiment(
                 series, observed, fit_days, anchor_day=anchor_day
             )
         scored.append((value, key, count))
+    if not scored or not any(np.isfinite(value) for value, _, _ in scored):
+        raise ValueError(
+            f"{experiment}: no forecast candidate covers all positive fitting observations"
+        )
     fit_score, winning_key, fit_count = min(scored)
     aw_h2, aw_methyl, aw_acetate, _, _ = winning_key
     winning = grid[winning_key]

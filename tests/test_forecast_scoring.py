@@ -90,3 +90,26 @@ def test_score_flux_window_uses_interval_rates():
     flux_score, count = score_flux_window(grid_entry, observed, [(56, 91)])
     assert count == 1
     assert flux_score == pytest.approx(0.0)
+
+
+def test_forecast_candidates_cannot_improve_by_dropping_hard_points():
+    observed = pd.DataFrame(
+        {"Batch ID": [1, 2], "day": [10, 10], "Cumulative Moles": [1.0, 100.0]}
+    )
+    days = [0, 10]
+    first_batch = {1: (days, [0, 1])}
+    partial = score_window(first_batch, observed, [10])
+    zero = score_window({**first_batch, 2: (days, [0, 0])}, observed, [10])
+    close = score_window({**first_batch, 2: (days, [0, 90])}, observed, [10])
+    assert partial == (np.inf, 2)
+    assert zero[1] == close[1] == 2
+    assert close[0] < zero[0] < np.inf
+
+
+def test_forecast_flux_rejects_truncated_runs_and_penalizes_zero_rate():
+    observed = pd.DataFrame(
+        {"Batch ID": [1, 1], "day": [10, 20], "Cumulative Moles": [0.0, 10.0]}
+    )
+    intervals = [(10, 20)]
+    assert score_flux_window({1: ([0, 10], [0, 0])}, observed, intervals) == (np.inf, 1)
+    assert score_flux_window({1: ([0, 20], [0, 0])}, observed, intervals) == (1.0, 1)
