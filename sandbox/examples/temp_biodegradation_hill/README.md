@@ -36,7 +36,7 @@ make pflotran
 
 ```sh
 cd "$example_run/decks"
-for deck in ./*.in; do
+for deck in *.in; do
   "$PFLOTRAN_ROOT/src/pflotran/pflotran" -input_prefix "${deck%.in}"
 done
 

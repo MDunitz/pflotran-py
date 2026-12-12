@@ -111,3 +111,14 @@ def test_check_mass_balance_from_obs_roundtrip(tmp_path: Path):
     report = check_mass_balance_from_obs(obs)
     assert report["pass"]
     assert report["obs"] == str(obs)
+
+
+def test_check_mass_balance_from_pflotran_v6_observation(tmp_path):
+    obs = tmp_path / "case-obs-0.pft"
+    obs.write_text(
+        ' "Time [d]","Free Aaq [M] middle (1) (0.5 0.5 0.5)",'
+        '"Free Baq [M] middle","Free Caq [M] middle","Free Daq [M] middle"\n'
+        " 0 1e-3 5e-4 1e-10 1e-10\n"
+        " 1 9e-4 4.75e-4 3.30001e-5 1.000001e-4\n"
+    )
+    assert check_mass_balance_from_obs(obs)["pass"]

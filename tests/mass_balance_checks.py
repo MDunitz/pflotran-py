@@ -37,7 +37,8 @@ def parse_obs_pft(path: Path) -> dict[str, np.ndarray]:
     var_names: list[str] = []
     data_start = 0
     for i, line in enumerate(lines):
-        if line.strip().upper().startswith("VARIABLES"):
+        header = line.lstrip().upper()
+        if header.startswith(("VARIABLES", '"TIME [')):
             var_names = re.findall(r'"([^"]+)"', line)
             data_start = i + 1
             break
