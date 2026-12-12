@@ -614,6 +614,15 @@ python -m pflotran_py.comparison.run_decks --run-root runs --clean
 python -m pflotran_py.comparison.figures
 ```
 
+To include upstream inhibition in the closed-batch comparison, add
+`--aw-upstream-inhibition` to the `pflotran_py.comparison.decks` command.
+It scales fermentation and, with `--cellulose-hydrolysis`, hydrolysis
+using each batch's fixed water activity. The default critical water activities
+are 0.90 for fermentation and 0.85 for hydrolysis. Override them with
+`--aw-threshold-fermentation` and `--aw-threshold-hydrolysis`. The
+methanogenesis thresholds use the shared defaults unless you set their
+pathway-specific options.
+
 Step 1 needs network access; the workbook is published as CSV and needs no
 credentials. Step 4 additionally needs the measurement pipeline's `.ecsv`
 output, produced in the saltyBiomass repository by
