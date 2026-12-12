@@ -235,7 +235,7 @@ class PFLOTRANGenerator:
         atmospheric_concentrations=None,
         # --- Kinetic parameters (override individual reactions) ---
         rate_constants=None,
-        half_saturation=None,
+        half_saturation=None,  # acetate_acetoclastic defaults to the shared acetate value
         thresholds=None,
         # --- Inhibition mechanism toggles ---
         # Both ON by default for column decks. Bottle comparison uses the
@@ -455,6 +455,8 @@ class PFLOTRANGenerator:
         """Resolve half-saturation constant from key or (key, subkey) tuple."""
         if isinstance(key, tuple):
             return self.half_saturation[key[0]][key[1]]
+        if key == "acetate_acetoclastic":
+            return self.half_saturation.get(key, self.half_saturation["acetate"])
         return self.half_saturation[key]
 
     # ─────────────────────────────────────────────────────────────────
@@ -685,7 +687,7 @@ class PFLOTRANGenerator:
                 "rate_key": "acetaclastic_methano",
                 "aw_threshold": self.aw_threshold_acetate,
                 "extra": [
-                    f"    HALF_SATURATION_ACETATE {self._get_ks('acetate'):.2e}",
+                    f"    HALF_SATURATION_ACETATE {self._get_ks('acetate_acetoclastic'):.2e}",
                     f"    THRESHOLD_ACETATE {general:.2e}",
                     f"    O2_INHIBITION {o2_inh:.2e}",
                     f"    FE_INHIBITION {fe_inh:.2e}",

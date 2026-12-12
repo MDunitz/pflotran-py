@@ -332,7 +332,7 @@ def main():
         # hydrolysis, controls bank ~80 mM acetate. Use 2 mM (within the
         # literature range) so acetoclasts can draw the pool down on the
         # incubation timescale — a kinetics correction, not a methane fit.
-        extra["half_saturation"] = {"acetate": 2.0e-3}
+        extra["half_saturation"] = {"acetate_acetoclastic": 2.0e-3}
     if args.salinity_threshold is not None:
         extra["salinity_inhibition"] = {
             "species": "Cl-",
