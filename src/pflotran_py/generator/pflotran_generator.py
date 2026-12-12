@@ -172,18 +172,14 @@ DEFAULT_CELLULOSE_HYDROLYSIS = {
     "mineral": "Cellulose_min",
     "volume_fraction": 0.012182,
     "surface_area": "1.0e2",
-    # Chosen so that hydrolysis supplies carbon on the same timescale the
-    # network consumes it, rather than instantly. This is the parameter that
-    # makes hydrolysis rate-limiting, which is the point of the change.
-    #
-    # Tuned by sweep at the previous (unmatched) inventory. At 2.d-7 the
-    # dissolved pool still reaches 0.57 mol/L and keeps depressing water
-    # activity; at 2.d-10 carbon supply itself becomes the limit and modelled
-    # methane falls fivefold. At 2.d-8 the unsalted bottle holds 0.032 mol/L
-    # of dissolved organic matter, which is what an active sludge porewater
-    # looks like, and its water activity comes out at 0.9927 against a
-    # measured 1.000. Re-check a_w and DOC after changing volume_fraction.
-    "rate_constant": "2.d-8",
+    # Mineral kinetic rate [mol/m^2-sec]. With the matched ~0.0565 mol C
+    # inventory (VF 0.012182), 2.d-8 left ~70% of cellulose unhydrolyzed at
+    # 130 d and starved headspace CO2/CH4. The earlier 2.d-8 choice was a
+    # DOC/a_w compromise at the *old* VF~0.2 inventory, where 2.d-7 drove
+    # DOM1 to ~0.57 M. At the matched inventory the solid pool is ~16x
+    # smaller, so 2.d-7 is the literature-leaning step that still needs a
+    # control a_w / DOC check after every change.
+    "rate_constant": "2.d-7",
     # What remains dissolved. Millimolar rather than molar, which is what
     # sludge porewater dissolved organic carbon actually looks like.
     "dom1_initial": "1.00d-03 T",
@@ -239,7 +235,7 @@ class PFLOTRANGenerator:
         atmospheric_concentrations=None,
         # --- Kinetic parameters (override individual reactions) ---
         rate_constants=None,
-        half_saturation=None,
+        half_saturation=None,  # acetate_acetoclastic defaults to the shared acetate value
         thresholds=None,
         # --- Inhibition mechanism toggles ---
         # Both ON by default for column decks. Bottle comparison uses the
@@ -459,6 +455,8 @@ class PFLOTRANGenerator:
         """Resolve half-saturation constant from key or (key, subkey) tuple."""
         if isinstance(key, tuple):
             return self.half_saturation[key[0]][key[1]]
+        if key == "acetate_acetoclastic":
+            return self.half_saturation.get(key, self.half_saturation["acetate"])
         return self.half_saturation[key]
 
     # ─────────────────────────────────────────────────────────────────
@@ -689,7 +687,7 @@ class PFLOTRANGenerator:
                 "rate_key": "acetaclastic_methano",
                 "aw_threshold": self.aw_threshold_acetate,
                 "extra": [
-                    f"    HALF_SATURATION_ACETATE {self._get_ks('acetate'):.2e}",
+                    f"    HALF_SATURATION_ACETATE {self._get_ks('acetate_acetoclastic'):.2e}",
                     f"    THRESHOLD_ACETATE {general:.2e}",
                     f"    O2_INHIBITION {o2_inh:.2e}",
                     f"    FE_INHIBITION {fe_inh:.2e}",
