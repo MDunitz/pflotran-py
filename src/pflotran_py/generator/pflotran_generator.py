@@ -22,6 +22,12 @@ Sources:
 
 from datetime import datetime
 
+from .constants import (
+    AW_CRIT_ACETOCLASTIC,
+    AW_CRIT_HYDROGENOTROPHIC,
+    AW_CRIT_METHYLOTROPHIC,
+    AW_INHIBITION_TYPE,
+)
 from .pflotran_templates import (
     HEADER,
     PRIMARY_SPECIES,
@@ -229,7 +235,7 @@ class PFLOTRANGenerator:
         atmospheric_concentrations=None,
         # --- Kinetic parameters (override individual reactions) ---
         rate_constants=None,
-        half_saturation=None,
+        half_saturation=None,  # acetate_acetoclastic defaults to the shared acetate value
         thresholds=None,
         # --- Inhibition mechanism toggles ---
         # Both ON by default for column decks. Bottle comparison uses the
@@ -244,16 +250,13 @@ class PFLOTRANGenerator:
         # only for attribution runs that need the old dead-parallel behaviour.
         aw_sandbox_replaces_network_methanogenesis=True,
         # --- Reaction sandbox: water activity inhibition ---
-        # ONE_MINUS_AW maps rate to max(0,(a_w - a_crit)/(1 - a_crit)), a
-        # continuous osmoregulation-style factor across the measured a_w
-        # range. a_crit defaults differ by pathway (acetoclastic most
-        # salt-sensitive): see aw_threshold_acetate / _methyl. The shared
-        # aw_threshold is the hydrogenotrophic floor and the fallback.
-        aw_threshold=0.91,
-        aw_threshold_acetate=0.92,
-        aw_threshold_methyl=0.91,
+        # Defaults and citations: generator.constants (AW_CRIT_*).
+        # ONE_MINUS_AW maps rate to max(0,(a_w - a_crit)/(1 - a_crit)).
+        aw_threshold=AW_CRIT_HYDROGENOTROPHIC,
+        aw_threshold_acetate=AW_CRIT_ACETOCLASTIC,
+        aw_threshold_methyl=AW_CRIT_METHYLOTROPHIC,
         aw_rate_constant=None,  # unused when per-pathway rates are emitted
-        aw_inhibition_type="ONE_MINUS_AW",
+        aw_inhibition_type=AW_INHIBITION_TYPE,
         # When set, sandboxes use this a_w instead of PFLOTRAN's ideal Raoult
         # value. Comparison decks pass the meter-read a_w by default; the
         # computed PHREEQC/pitzer.dat value is opt-in (--use-computed-aw).
@@ -452,6 +455,8 @@ class PFLOTRANGenerator:
         """Resolve half-saturation constant from key or (key, subkey) tuple."""
         if isinstance(key, tuple):
             return self.half_saturation[key[0]][key[1]]
+        if key == "acetate_acetoclastic":
+            return self.half_saturation.get(key, self.half_saturation["acetate"])
         return self.half_saturation[key]
 
     # ─────────────────────────────────────────────────────────────────
@@ -682,7 +687,7 @@ class PFLOTRANGenerator:
                 "rate_key": "acetaclastic_methano",
                 "aw_threshold": self.aw_threshold_acetate,
                 "extra": [
-                    f"    HALF_SATURATION_ACETATE {self._get_ks('acetate'):.2e}",
+                    f"    HALF_SATURATION_ACETATE {self._get_ks('acetate_acetoclastic'):.2e}",
                     f"    THRESHOLD_ACETATE {general:.2e}",
                     f"    O2_INHIBITION {o2_inh:.2e}",
                     f"    FE_INHIBITION {fe_inh:.2e}",

@@ -534,7 +534,11 @@ MICROBIAL_REACTIONS = [
         "reaction": "1.00e+00 Acetate- + 1.00e+00 H2O -> 1.00e+00 CH4(aq) + 1.00e+00 HCO3- + 1.00e+00 Tracer",
         "rate_key": "acetaclastic_methano",
         "monod": [
-            {"species": "Acetate-", "ks_key": "acetate", "threshold_key": "general"},
+            {
+                "species": "Acetate-",
+                "ks_key": "acetate_acetoclastic",
+                "threshold_key": "general",
+            },
         ],
         "inhibition": [
             {
