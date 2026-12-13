@@ -348,9 +348,7 @@ def main():
 
     print("Creating visualizations...")
     print(f"Variables to plot: {variables_to_plot}")
-    print(
-        "\n💡 To change variables, edit the 'variables_to_plot' list in this script."
-    )
+    print("\n💡 To change variables, edit the 'variables_to_plot' list in this script.")
 
     # Create multi-variable plot
     fig = create_multi_variable_plot(df, variables_to_plot)
