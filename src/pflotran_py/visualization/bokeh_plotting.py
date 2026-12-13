@@ -31,7 +31,6 @@ from .style import (
     SURFACE_MARKER_SIZE,
     colormap_high,
     has_resolvable_magnitude,
-    has_resolvable_span,
 )
 
 logger = logging.getLogger(__name__)
@@ -155,13 +154,13 @@ def _surface_panel(surface_data, species, conc_col, use_flux, time_idx):
         tools="pan,wheel_zoom,box_zoom,reset,save",
     )
 
-    if has_resolvable_span(vmin, vmax) and has_resolvable_magnitude(vmax):
+    if has_resolvable_magnitude(vmax):
         source = ColumnDataSource(surface_data)
         circles = p.scatter(
             "X [m]",
             "Y [m]",
             size=SURFACE_MARKER_SIZE,
-            color=linear_cmap(mag_col, Viridis256, vmin, vmax),
+            color=linear_cmap(mag_col, Viridis256, vmin, colormap_high(vmin, vmax)),
             source=source,
             alpha=0.7,
         )
@@ -201,7 +200,7 @@ def render_surface_maps(
             surface_data[_magnitude_col(s, use_flux)].max() for s in species_list
         ]
         if not any(has_resolvable_magnitude(m) for m in magnitudes):
-            logger.debug("Skipping time step %s — no signal above floor", time_idx)
+            logger.debug("Skipping time step %s — no finite nonzero signal", time_idx)
             continue
 
         row_plots = [
