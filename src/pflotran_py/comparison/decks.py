@@ -215,13 +215,28 @@ def generate_decks_from_batch_table(
     pandas.DataFrame
         The input table with a ``Deck`` column naming each written file.
     """
+    # Resolve all computed activities before writing any decks. A missing
+    # density in a later brine must not leave a partially generated batch.
+    if (
+        generator_kwargs.get("water_activity_source") == "pitzer"
+        and "fixed_water_activity" not in generator_kwargs
+    ):
+        activities = [
+            pitzer_water_activity_from_batch(batch) for _, batch in table.iterrows()
+        ]
+    else:
+        activities = None
+
     written = []
-    for _, batch in table.iterrows():
+    for position, (_, batch) in enumerate(table.iterrows()):
+        kwargs = generator_kwargs
+        if activities is not None:
+            kwargs = {**generator_kwargs, "fixed_water_activity": activities[position]}
         path = generate_deck_for_batch(
             batch,
             output_dir=output_dir,
             final_time_days=final_time_days,
-            **generator_kwargs,
+            **kwargs,
         )
         written.append(path)
 

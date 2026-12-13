@@ -102,3 +102,52 @@ def test_deck_emits_fixed_water_activity(tmp_path):
     )
     text = open(path).read()
     assert text.count("FIXED_WATER_ACTIVITY") == 3
+
+
+def test_computed_aw_cli_accepts_bundled_composition(tmp_path, monkeypatch):
+    import re
+    import sys
+    from pathlib import Path
+
+    import pandas as pd
+
+    from pflotran_py.comparison.decks import main
+
+    root = Path(__file__).resolve().parents[1]
+    monkeypatch.chdir(root)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["decks", "--use-computed-aw", "--output-dir", str(tmp_path)],
+    )
+    main()
+    table = pd.read_csv("data/incubation_batch_composition.csv")
+    decks = list(tmp_path.glob("*.in"))
+    assert len(decks) == len(table)
+    activities = [
+        float(re.search(r"FIXED_WATER_ACTIVITY ([\d.]+)", path.read_text())[1])
+        for path in decks
+    ]
+    assert all(0 < value <= 1 for value in activities)
+    assert min(activities) < 0.9
+
+
+@pytest.mark.parametrize("density", [None, float("nan"), 0, -1, float("inf")])
+def test_computed_aw_checks_later_batch_before_writing_any_decks(tmp_path, density):
+    import pandas as pd
+
+    from pflotran_py.comparison.decks import generate_decks_from_batch_table
+
+    table = pd.DataFrame(
+        [
+            {"Experiment": "Exp004", "Batch ID": 1, "Na+": 0, "Cl-": 0},
+            {"Experiment": "Exp004", "Batch ID": 2, "Na+": 1, "Cl-": 1},
+        ]
+    )
+    if density is not None:
+        table["Brine Density (g/mL)"] = density
+    with pytest.raises(ValueError, match=r"Exp004 batch 2.*Brine Density"):
+        generate_decks_from_batch_table(
+            table, output_dir=tmp_path, water_activity_source="pitzer"
+        )
+    assert not list(tmp_path.iterdir())

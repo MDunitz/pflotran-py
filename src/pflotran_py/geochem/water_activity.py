@@ -181,5 +181,14 @@ def pitzer_water_activity_from_batch(batch_row, ph=DEFAULT_PH):
     }
     if not any(molarities.values()):
         return 1.0
-    density = batch_row["Brine Density (g/mL)"]
+    density = batch_row.get("Brine Density (g/mL)")
+    try:
+        density = float(density)
+    except (TypeError, ValueError):
+        density = math.nan
+    if not math.isfinite(density) or density <= 0:
+        batch = (
+            f"{batch_row.get('Experiment', '?')} batch {batch_row.get('Batch ID', '?')}"
+        )
+        raise ValueError(f"{batch} requires a positive measured Brine Density (g/mL)")
     return pitzer_water_activity_from_molarities(molarities, density, ph=ph)
