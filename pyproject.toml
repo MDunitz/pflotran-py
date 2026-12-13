@@ -12,6 +12,7 @@ dependencies = [
     "pandas",
     "scipy",
     "astropy",
+    "phreeqpython",
     "h5py",
     "bokeh",
     "plotly",
@@ -21,3 +22,6 @@ dependencies = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"pflotran_py.comparison" = ["palette.json"]
